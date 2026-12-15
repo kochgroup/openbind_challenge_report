@@ -1,0 +1,7 @@
+.vscode/
+docking/
+no_waters/
+with_waters/
+with_waters_flip_corners/
+hbond_with_waters_flip_corners/
+redock_sulphonamides_hbond_with_waters_flip_corners/
