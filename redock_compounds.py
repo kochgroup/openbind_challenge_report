@@ -10,6 +10,7 @@ from rdkit import Chem
 from ccdc.docking import Docker
 from ccdc.io import MoleculeReader, MoleculeWriter
 
+
 def redock_compounds(
         redocking_name: str,
         ligands_file: str, 
@@ -20,7 +21,9 @@ def redock_compounds(
         water_files: list[str], 
         use_waters: bool,
         flip_corners: bool,
-        use_hbond_constraints: bool
+        use_hbond_constraints: bool,
+        hbond_asp83: bool,
+        hbond_asp129: bool
 ) -> None:
     ligands_file = os.path.abspath(ligands_file)
     protein_file = os.path.abspath(protein_file)
@@ -38,7 +41,10 @@ def redock_compounds(
         raise NotImplementedError("Not used.")
 
     if use_hbond_constraints:
-        temp_dir = "hbond_" + temp_dir
+        if hbond_asp83:
+            temp_dir = "hbond_asp83_" + temp_dir
+        elif hbond_asp129:
+            temp_dir = "hbond_asp129_" + temp_dir
     temp_dir = redocking_name + "_" + temp_dir
     os.makedirs(temp_dir, exist_ok=True)
     os.chdir(os.path.abspath(temp_dir))
@@ -81,10 +87,17 @@ def redock_compounds(
         docker_settings.match_template_conformations = True
 
     if use_hbond_constraints:
-        od1 = [a for a in protein["A:ASP83"].atoms if a.label == "OD1"]
-        od2 = [a for a in protein["A:ASP83"].atoms if a.label == "OD2"]
-        constraint_atoms = od1 + od2
-        docker_settings.add_constraint(docker_settings.ProteinHBondConstraint(constraint_atoms))
+        if hbond_asp83:
+            od1 = [a for a in protein["A:ASP83"].atoms if a.label == "OD1"]
+            od2 = [a for a in protein["A:ASP83"].atoms if a.label == "OD2"]
+            constraint_atoms = od1 + od2
+            docker_settings.add_constraint(docker_settings.ProteinHBondConstraint(constraint_atoms))
+        
+        elif hbond_asp129:
+            od1 = [a for a in protein["B:ASP129"].atoms if a.label == "OD1"]
+            od2 = [a for a in protein["B:ASP129"].atoms if a.label == "OD2"]
+            constraint_atoms = od1 + od2
+            docker_settings.add_constraint(docker_settings.ProteinHBondConstraint(constraint_atoms))
 
     # dock
     results = docker.dock()
@@ -98,8 +111,8 @@ def redock_compounds(
 
     docked_ligands = sorted([lig for lig in docked_ligands], key=lambda x: x.fitness("plp"), reverse=True)
     
-    # primary_scores = [lig.fitness("plp") / ligand.GetNumHeavyAtoms() for lig in docked_ligands]
-    # rescoring_scores = [lig.fitness("goldscore") / ligand.GetNumHeavyAtoms() for lig in docked_ligands]
+    primary_scores = [lig.fitness("plp") / ligand.GetNumHeavyAtoms() for lig in docked_ligands]
+    rescoring_scores = [lig.fitness("goldscore") / ligand.GetNumHeavyAtoms() for lig in docked_ligands]
 
     # keep the top 20
     for i in range(20):
@@ -138,9 +151,13 @@ def main() -> None:
     parser.add_argument("--use_waters", dest="use_waters", action="store_true")
     parser.add_argument("--flip_corners", dest="flip_corners", action="store_true")
     parser.add_argument("--use_hbond_constraint", dest="use_hbond_constraint", action="store_true")
+    parser.add_argument("--hbond_asp83", dest="hbond_asp83", action="store_true")
+    parser.add_argument("--hbond_asp129", dest="hbond_asp129", action="store_true")
     parser.set_defaults(use_waters=False)
     parser.set_defaults(flip_corners=False)
     parser.set_defaults(use_hbond_constraint=False)
+    parser.set_defaults(hbond_asp83=False)
+    parser.set_defaults(hbond_asp129=False)
 
     args = parser.parse_args()
     redocking_name = args.redocking_name
@@ -149,6 +166,14 @@ def main() -> None:
     use_waters = args.use_waters
     flip_corners = args.flip_corners
     use_hbond_constraint = args.use_hbond_constraint
+    hbond_asp83 = args.hbond_asp83
+    hbond_asp129 = args.hbond_asp129
+
+    if use_hbond_constraint and (hbond_asp83 and hbond_asp129):
+        raise ValueError("You are only allowed to apply HBond constraints to either Asp83 or Asp129.")
+
+    if use_hbond_constraint and (not hbond_asp83 and not hbond_asp129):
+        raise ValueError("You wanted to apply HBond constraints, but havent specified Asp83 or Asp129.")
 
 
     ligands = sorted(glob.glob(f"{ligands_dir}/mol_*.sdf"))
@@ -175,7 +200,9 @@ def main() -> None:
             [waters for _ in range(len(smiles))],
             [use_waters for _ in range(len(smiles))],
             [flip_corners for _ in range(len(smiles))],
-            [use_hbond_constraint for _ in range(len(smiles))]
+            [use_hbond_constraint for _ in range(len(smiles))],
+            [hbond_asp83 for _ in range(len(smiles))],
+            [hbond_asp129 for _ in range(len(smiles))]
         )
 
 
