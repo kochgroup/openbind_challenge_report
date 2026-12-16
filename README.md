@@ -2,7 +2,7 @@
 
 The [OpenBind Blind Challenge](https://huggingface.co/spaces/openadmet/openbind-blind-challenge-1), in partnership with OpenADMET and the ASAP Discovery Consortium, has provided a set of 400 compounds for which crystal structures of their complexes with the Zika virus (ZIKV) serine protease have been obtained and will be used to score the participants' submissions.
 
-This GitHUb repository contains the code that was used in order to 
+This GitHub repository contains the code that was used in order to reproduce the data and similar results to ours, as the seeds you will use in the GA runs will be different.
 
 ## Results
 
